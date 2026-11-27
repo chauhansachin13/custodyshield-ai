@@ -248,4 +248,24 @@ public class GatewayController {
     public ResponseEntity<Object> complianceScorecard() {
         return aiEngineClient.forwardGet("/api/v1/governance/compliance-scorecard", null);
     }
+
+    @GetMapping("/analytics/service-risk")
+    public ResponseEntity<Object> serviceRiskAnalytics() {
+        return aiEngineClient.forwardGet("/api/v1/analytics/service-risk", null);
+    }
+
+    @GetMapping("/ml/registry")
+    public ResponseEntity<Object> mlRegistry() {
+        return aiEngineClient.forwardGet("/api/v1/ml/registry", null);
+    }
+
+    @PostMapping("/governance/redact-preview")
+    public ResponseEntity<Object> redactPreview(@RequestBody Map<String, Object> body) {
+        return aiEngineClient.forwardPost("/api/v1/governance/redact-preview", body, null);
+    }
+
+    @GetMapping("/security/scan-repo-iac")
+    public ResponseEntity<Object> scanRepoIac() {
+        return aiEngineClient.forwardGet("/api/v1/security/scan-repo-iac", null);
+    }
 }

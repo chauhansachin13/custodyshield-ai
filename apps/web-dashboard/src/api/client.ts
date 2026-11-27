@@ -68,6 +68,10 @@ export const api = {
     request<any>(`${JAVA_GW}/api/gateway/security/scan`, `${AI_API}/api/v1/security/scan`, { method: 'POST', body: JSON.stringify({ scan_type, content }) }, token),
   getIamPosture: () => request<any>(`${JAVA_GW}/api/gateway/security/iam-posture`, `${AI_API}/api/v1/security/iam-posture`),
   getComplianceScorecard: () => request<any>(`${JAVA_GW}/api/gateway/governance/compliance-scorecard`, `${AI_API}/api/v1/governance/compliance-scorecard`),
+  getServiceRiskAnalytics: () => request<any>(`${JAVA_GW}/api/gateway/analytics/service-risk`, `${AI_API}/api/v1/analytics/service-risk`),
+  getMlRegistry: () => request<any[]>(`${JAVA_GW}/api/gateway/ml/registry`, `${AI_API}/api/v1/ml/registry`),
+  redactPreview: (text: string) => request<any>(`${JAVA_GW}/api/gateway/governance/redact-preview`, `${AI_API}/api/v1/governance/redact-preview`, { method: 'POST', body: JSON.stringify({ text }) }),
+  scanRepoIac: () => request<any>(`${JAVA_GW}/api/gateway/security/scan-repo-iac`, `${AI_API}/api/v1/security/scan-repo-iac`),
   getCves: () => request<any[]>(`${JAVA_GW}/api/gateway/cves`, `${AI_API}/api/v1/cves`),
   getAuditLogs: () => request<any[]>(`${JAVA_GW}/api/gateway/audit-logs`, `${AI_API}/api/v1/governance/audit`),
 };

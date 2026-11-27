@@ -52,6 +52,7 @@ from app.security_scanner import (  # noqa: E402
     scan_iac_snippet,
     scan_iam_policy,
 )
+from data_pipeline.pii_governance import redact_pii_text  # noqa: E402
 from ml_pipeline.drift_monitor import evaluate_drift  # noqa: E402
 from ml_pipeline.retrain_pipeline import retrain_and_promote  # noqa: E402
 
@@ -184,6 +185,10 @@ class SecurityScanRequest(BaseModel):
 
 class ChaosRequest(BaseModel):
     mode: str = Field(..., pattern="^(degrade_ml|restore_ml)$")
+
+
+class RedactPreviewRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=5000)
 
 
 # --- Health & Observability ---
@@ -568,3 +573,76 @@ def list_governance_audit(limit: int = 30) -> list[dict[str, Any]]:
         for r in rows:
             r["occurred_at"] = str(r["occurred_at"])
         return rows
+
+
+@app.get("/api/v1/analytics/service-risk")
+def analytics_service_risk() -> dict[str, Any]:
+    """Self-serve business analytics from materialized view mv_service_hourly_risk & incident breakdown."""
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT service_name,
+                   SUM(total_requests) AS total_requests,
+                   SUM(auth_failures) AS auth_failures,
+                   SUM(privilege_escalations) AS privilege_escalations,
+                   ROUND(AVG(avg_latency_ms)::numeric, 2) AS avg_latency_ms,
+                   MAX(max_bytes_transferred) AS max_bytes_transferred
+            FROM mv_service_hourly_risk
+            GROUP BY service_name
+            ORDER BY total_requests DESC;
+            """
+        )
+        services = cur.fetchall()
+        for s in services:
+            s["total_requests"] = int(s["total_requests"] or 0)
+            s["auth_failures"] = int(s["auth_failures"] or 0)
+            s["privilege_escalations"] = int(s["privilege_escalations"] or 0)
+            s["avg_latency_ms"] = float(s["avg_latency_ms"] or 0.0)
+            s["max_bytes_transferred"] = int(s["max_bytes_transferred"] or 0)
+
+        cur.execute(
+            """
+            SELECT severity, COUNT(*) AS count
+            FROM security_incidents
+            GROUP BY severity;
+            """
+        )
+        severity_dist = {r["severity"]: int(r["count"]) for r in cur.fetchall()}
+
+        cur.execute(
+            """
+            SELECT predicted_class, COUNT(*) AS count
+            FROM security_incidents
+            GROUP BY predicted_class
+            ORDER BY count DESC;
+            """
+        )
+        class_dist = [{"predicted_class": r["predicted_class"], "count": int(r["count"])} for r in cur.fetchall()]
+    return {"services": services, "severity_distribution": severity_dist, "class_distribution": class_dist}
+
+
+@app.get("/api/v1/ml/registry")
+def list_model_registry() -> list[dict[str, Any]]:
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute("SELECT * FROM ml_model_registry ORDER BY created_at DESC LIMIT 20;")
+        rows = cur.fetchall()
+        for r in rows:
+            r["created_at"] = str(r["created_at"])
+        return rows
+
+
+@app.post("/api/v1/governance/redact-preview")
+def preview_pii_redaction(payload: RedactPreviewRequest) -> dict[str, Any]:
+    redacted, hits = redact_pii_text(payload.text)
+    return {"original_length": len(payload.text), "redacted_text": redacted, "redactions_applied": hits}
+
+
+@app.get("/api/v1/security/scan-repo-iac")
+def scan_repository_iac() -> dict[str, Any]:
+    files_scanned = []
+    total_findings = 0
+    for tf_path in sorted(Path("infra").rglob("*.tf")):
+        res = scan_iac_snippet(tf_path.read_text(), str(tf_path))
+        total_findings += res["finding_count"]
+        files_scanned.append(res)
+    return {"files": files_scanned, "total_findings": total_findings, "compliant": total_findings == 0}

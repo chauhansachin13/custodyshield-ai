@@ -115,6 +115,13 @@ def test_rbac_sql_advisor_automation_chaos_and_rate_limit() -> None:
     scorecard = client.get("/api/v1/governance/compliance-scorecard")
     assert scorecard.status_code == 200 and scorecard.json()["overall_score_pct"] >= 60.0
 
+    assert client.get("/api/v1/analytics/service-risk").status_code == 200
+    assert client.get("/api/v1/ml/registry").status_code == 200
+    iac_res = client.get("/api/v1/security/scan-repo-iac")
+    assert iac_res.status_code == 200 and iac_res.json()["compliant"] is True
+    redact_res = client.post("/api/v1/governance/redact-preview", json={"text": "Email alice@statestreet.com SSN 123-45-6789"})
+    assert redact_res.status_code == 200 and redact_res.json()["redactions_applied"] == 2
+
     # 5. Live Monitoring Batch Ingestion
     batch = client.post(
         "/api/v1/monitoring/ingest-batch",
