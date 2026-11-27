@@ -1,5 +1,5 @@
 {
-  "model_version": "v1.0.0",
+  "model_version": "v1.1.0",
   "isolation_forest_roc_auc": 0.99531,
   "pytorch_autoencoder_roc_auc": 0.99901,
   "hybrid_anomaly_pr_auc": 0.89715,

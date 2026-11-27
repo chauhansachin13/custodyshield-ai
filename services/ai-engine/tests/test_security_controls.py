@@ -1,4 +1,4 @@
-"""Security controls tests: PII redaction, SQLi defense, IAM/Terraform scanning, and prompt injection."""
+"""Security controls tests: PII redaction, SQLi defense, IAM/Terraform/SBOM scanners, and prompt injection."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT_DIR / "services/ai-engine"))
 
 from app.agents import detect_prompt_injection  # noqa: E402
 from app.db import UnsafeSQLError, validate_read_only_sql  # noqa: E402
-from app.security_scanner import scan_iac_snippet, scan_iam_policy  # noqa: E402
+from app.security_scanner import scan_dependencies, scan_iac_snippet, scan_iam_policy  # noqa: E402
 
 from data_pipeline.pii_governance import redact_payload, redact_pii_text  # noqa: E402
 
@@ -55,7 +55,7 @@ def test_safe_sql_appends_limit() -> None:
     assert safe.endswith("LIMIT 100")
 
 
-def test_iam_and_terraform_scanners() -> None:
+def test_iam_terraform_and_sbom_scanners() -> None:
     bad_iam = json.dumps(
         {
             "Version": "2012-10-17",
@@ -71,6 +71,10 @@ def test_iam_and_terraform_scanners() -> None:
     tf_res = scan_iac_snippet(bad_tf)
     assert tf_res["compliant"] is False
     assert tf_res["finding_count"] == 2
+
+    sbom_res = scan_dependencies("urllib3==2.1.0\ncryptography==42.0.0\n<artifactId>tomcat-embed-core</artifactId><version>10.1.33</version>")
+    assert sbom_res["compliant"] is False
+    assert sbom_res["finding_count"] == 3
 
 
 def test_prompt_injection_detector() -> None:

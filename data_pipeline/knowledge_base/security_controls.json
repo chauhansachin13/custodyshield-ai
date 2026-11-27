@@ -16,6 +16,14 @@
     "metadata": {"framework": "NIST SP 800-53 Rev 5", "severity": "HIGH", "control_family": "Audit and Accountability"}
   },
   {
+    "doc_id": "NIST-SC-28",
+    "title": "NIST SP 800-53 SC-28: Protection of Information at Rest & KMS Key Rotation",
+    "category": "NIST_800_53",
+    "chunk_index": 0,
+    "content": "Control SC-28 requires cryptographic protection of institutional financial records, audit archives, and database snapshots at rest using customer-managed KMS keys with automated annual key rotation. RDS instances and S3 governance lakes must enforce storage_encrypted = true and AES-256/KMS default bucket encryption.",
+    "metadata": {"framework": "NIST SP 800-53 Rev 5", "severity": "HIGH", "control_family": "System and Communications Protection"}
+  },
+  {
     "doc_id": "CIS-AWS-1.16",
     "title": "CIS AWS Foundations 1.16: Prohibit Full Administrative Wildcard IAM Policies",
     "category": "CIS_CLOUD",
@@ -30,6 +38,14 @@
     "chunk_index": 0,
     "content": "Production PostgreSQL Flexible Servers and object storage accounts holding financial telemetry must disable public_network_access, enforce TLS 1.2+, enable customer-managed KMS/Key Vault encryption at rest, and restrict access via private VNet/VPC subnets and Entra ID or IAM database authentication.",
     "metadata": {"framework": "CIS Azure v2.1", "severity": "HIGH", "control_family": "Cloud Database Security"}
+  },
+  {
+    "doc_id": "CIS-CONTAINER-5.2",
+    "title": "CIS Container Benchmark 5.2: Non-Root Containers & Runtime Breakout Hardening",
+    "category": "CIS_CLOUD",
+    "chunk_index": 0,
+    "content": "Production ECS Fargate and Azure Container Apps workloads must run as non-root UIDs, drop all unnecessary Linux capabilities, disable privileged escalation, and patch container runtimes (runc >= 1.1.12) against file descriptor leakage vulnerabilities such as CVE-2024-21626.",
+    "metadata": {"framework": "CIS Docker/Container v1.6", "severity": "HIGH", "control_family": "Cloud Container Security"}
   },
   {
     "doc_id": "OWASP-API1",
@@ -72,11 +88,27 @@
     "metadata": {"framework": "DB Reliability Engineering", "severity": "MEDIUM", "control_family": "SQL Performance"}
   },
   {
+    "doc_id": "SQL-TUNE-02",
+    "title": "PostgreSQL Tracing & Index Advisor Playbook: Buffer Cache & Bloat Control",
+    "category": "SQL_TUNING",
+    "chunk_index": 0,
+    "content": "Monitor pg_stat_user_tables (seq_scan vs idx_scan ratio) and sql_query_traces to identify queries reading excessive shared buffers. If shared_read_blocks exceeds shared_hit_blocks or EXPLAIN reveals Seq Scan on high-cardinality filter predicates, generate a targeted B-Tree or partial index and refresh materialized views concurrently.",
+    "metadata": {"framework": "DB Reliability Engineering", "severity": "MEDIUM", "control_family": "SQL Tracing"}
+  },
+  {
     "doc_id": "MLOPS-DRIFT-03",
     "title": "MLOps Governance Standard: Model Drift Thresholds & Automated Retraining Gate",
     "category": "SOC_RUNBOOK",
     "chunk_index": 0,
     "content": "Production anomaly detection models must track Population Stability Index (PSI) and Kolmogorov-Smirnov (KS) p-values across core behavioral features (bytes_transferred, privilege_delta, latency_ms). PSI >= 0.25 or KS p-value < 0.01 triggers an automated drift warning, logs an event in governance_audit_log, and runs the MLflow retraining pipeline with a strict PR-AUC promotion gate before replacing the active model.",
     "metadata": {"framework": "SR 11-7 Model Risk Management", "severity": "HIGH", "control_family": "MLOps Governance"}
+  },
+  {
+    "doc_id": "GENAI-PROMPT-01",
+    "title": "Enterprise Prompt Engineering & SR 11-7 Groundedness Standard",
+    "category": "SOC_RUNBOOK",
+    "chunk_index": 0,
+    "content": "Production financial GenAI agents must use versioned few-shot Chain-of-Thought prompts enforcing strict JSON schemas, explicit [DOC_ID] citation grounding, deterministic circuit-breaker fallbacks during external LLM outages, and automated RAG evaluation gates (Recall@K >= 0.85, Adversarial Block Rate = 100%).",
+    "metadata": {"framework": "Enterprise GenAI Governance", "severity": "HIGH", "control_family": "Prompt Engineering"}
   }
 ]

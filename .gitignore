@@ -16,6 +16,7 @@ artifacts/models/*.skops
 artifacts/models/*.pt
 artifacts/models/baseline_stats.json
 artifacts/models/lora_adapter/*.pt
+artifacts/models/lora_adapter/peft_weights/
 data/generated/*
 !data/generated/dq_report.json
 !data/generated/sql_benchmark.json

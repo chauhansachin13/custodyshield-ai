@@ -100,3 +100,50 @@ CREATE TABLE IF NOT EXISTS governance_audit_log (
     outcome         VARCHAR(24) NOT NULL,
     details         JSONB NOT NULL DEFAULT '{}'::jsonb
 );
+
+CREATE TABLE IF NOT EXISTS remediation_tickets (
+    ticket_id       BIGSERIAL PRIMARY KEY,
+    incident_id     BIGINT REFERENCES security_incidents(incident_id),
+    cve_id          VARCHAR(32) REFERENCES cve_vulnerabilities(cve_id),
+    ticket_type     VARCHAR(48) NOT NULL CHECK (ticket_type IN ('IAM_POLICY_PATCH', 'CVE_VERSION_PIN', 'TERRAFORM_HARDENING', 'SQL_INDEX_DDL')),
+    target_service  VARCHAR(64) NOT NULL,
+    title           VARCHAR(200) NOT NULL,
+    status          VARCHAR(24) NOT NULL DEFAULT 'PENDING_HITL' CHECK (status IN ('PENDING_HITL', 'EXECUTED', 'REJECTED')),
+    artifact_diff   JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_by      VARCHAR(64) NOT NULL,
+    approved_by     VARCHAR(64),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    executed_at     TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS sql_query_traces (
+    trace_id             BIGSERIAL PRIMARY KEY,
+    traced_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    actor                VARCHAR(64) NOT NULL,
+    sql_text             TEXT NOT NULL,
+    plan_node            VARCHAR(160) NOT NULL,
+    execution_time_ms    REAL NOT NULL,
+    planning_time_ms     REAL NOT NULL,
+    total_cost           REAL NOT NULL,
+    shared_hit_blocks    INT NOT NULL DEFAULT 0,
+    shared_read_blocks   INT NOT NULL DEFAULT 0,
+    rows_returned        INT NOT NULL DEFAULT 0,
+    index_recommendation TEXT
+);
+
+CREATE TABLE IF NOT EXISTS copilot_chat_history (
+    message_id   BIGSERIAL PRIMARY KEY,
+    session_id   VARCHAR(64) NOT NULL,
+    actor        VARCHAR(64) NOT NULL,
+    role         VARCHAR(16) NOT NULL CHECK (role IN ('user', 'assistant')),
+    content      TEXT NOT NULL,
+    agent_trace  JSONB NOT NULL DEFAULT '[]'::jsonb,
+    citations    JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_session_time
+    ON copilot_chat_history (session_id, created_at ASC);
+
+CREATE INDEX IF NOT EXISTS idx_sql_traces_time
+    ON sql_query_traces (traced_at DESC);

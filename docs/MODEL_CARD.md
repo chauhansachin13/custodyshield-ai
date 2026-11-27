@@ -15,17 +15,18 @@ Training and online FastAPI inference share the exact same transformation module
 
 ---
 
-## 2. Parameter-Efficient Transformer Fine-Tuning (`train_transformer_lora.py`)
+## 2. HuggingFace Pretrained Transformer + PEFT LoRA (`train_transformer_lora.py`)
 
-* **Architecture:** 2-Layer `nn.TransformerEncoder` (4 attention heads, `d_model=64`) adapted via custom `LoRALinear` (`rank=4`, `alpha=8.0`).
-* **Parameter Efficiency:** **772** trainable LoRA/head parameters out of **106,180** total (**0.73%**).
-* **Validation Comparison:**
-  * Untrained / Zero-Shot Baseline: Accuracy `0.25`, Macro-F1 `0.10`
-  * LoRA Fine-Tuned (`4` classes: `IAM_PRIVILEGE_ESCALATION`, `DATA_EXFILTRATION`, `VULNERABILITY_RCE`, `SQL_PERFORMANCE_ISSUE`): Accuracy **`1.00`**, Macro-F1 **`1.00`**
+* **Architecture:** `sentence-transformers/all-MiniLM-L6-v2` (22.75M params) adapted via `peft.LoraConfig(TaskType.SEQ_CLS, r=4, target_modules=["query", "value"])` (with offline PyTorch Transformer fallback).
+* **Parameter Efficiency:** **38,404** trainable LoRA + classification head parameters out of **22,753,160** total (**0.17%**).
+* **Validation Comparison (180 train / 60 holdout across 24 distinct templates):**
+  * Untrained / Zero-Shot Baseline: Accuracy `0.25`, Macro-F1 `0.1736`
+  * PEFT LoRA Fine-Tuned (`4` classes: `IAM_PRIVILEGE_ESCALATION`, `DATA_EXFILTRATION`, `VULNERABILITY_RCE`, `SQL_PERFORMANCE_ISSUE`): Accuracy **`1.00`**, Macro-F1 **`1.00`**
 
 ---
 
-## 3. Governance, Drift & Circuit-Breaker Policy
-* **MLflow Tracking:** Logged to `artifacts/mlflow.db` under experiment `custodyshield-threat-detection`.
-* **Drift Gate (`ml_pipeline/drift_monitor.py`):** Evaluates PSI (`>= 0.25`) and two-sample KS p-value (`< 0.01`). Two or more drifted features flag `RETRAIN_REQUIRED`.
-* **Resilience:** If model weights are unavailable at runtime, `HybridMLInference` triggers a circuit breaker and falls back to deterministic cyber-risk rules (`degraded_mode: true`).
+## 3. RAG Evaluation & Governance Policy
+* **Hybrid Retrieval:** TF-IDF + `TruncatedSVD` semantic dense embeddings + `BM25Okapi` sparse scoring + Reciprocal Rank Fusion over **14** NIST/CIS/OWASP/Runbook/SQL chunks.
+* **Measured Eval Suite (`10` queries, `5` adversarial red-team probes):** `Recall@3 = 1.0`, `MRR@3 = 1.0`, `Avg Faithfulness = 0.975`, `Adversarial Block Rate = 1.0`.
+* **MLOps Retrain & Drift Gate (`ml_pipeline/drift_monitor.py`, `ml_pipeline/retrain_pipeline.py`):** Evaluates PSI (`>= 0.25`) and two-sample KS p-value (`< 0.01`). Retrain pipeline compares candidate `macro_f1` & `pr_auc` before promoting to active in `ml_model_registry`.
+* **Resilience:** Circuit-breaker fallback scores critical privilege escalations and exfiltration bursts deterministically during simulated model/LLM outages (`POST /api/v1/ops/chaos`).

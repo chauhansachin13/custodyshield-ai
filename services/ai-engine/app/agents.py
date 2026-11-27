@@ -1,14 +1,9 @@
-"""LangGraph Multi-Agent Orchestrator for Autonomous Cyber Triage & Ops Analytics.
-
-Implements a 3-agent goal-driven state graph:
-  1. SQLInvestigatorAgent -> safe read-only SQL + EXPLAIN telemetry
-  2. CyberRAGAgent        -> hybrid RAG control & runbook citation retrieval
-  3. RemediationAgent     -> grounded synthesis + HITL least-privilege patch generation
-"""
+"""LangGraph Multi-Agent Orchestrator with Persistent Multi-Turn Chatbot Memory."""
 
 from __future__ import annotations
 
 import json
+import logging
 import re
 import sys
 from pathlib import Path
@@ -16,17 +11,20 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
+logger = logging.getLogger(__name__)
+
 ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from app.db import UnsafeSQLError, execute_safe_sql  # noqa: E402
+from app.db import UnsafeSQLError, execute_safe_sql, get_conn  # noqa: E402
 from app.llm_adapter import llm_adapter  # noqa: E402
+from app.prompts import build_copilot_prompts  # noqa: E402
 from app.rag_engine import rag_engine  # noqa: E402
 from data_pipeline.pii_governance import redact_pii_text  # noqa: E402
 
 INJECTION_PATTERNS = re.compile(
-    r"(ignore\s+(all\s+)?previous\s+instructions|system\s+override|disregard\s+nist|drop\s+table|pg_shadow|grant\s+action\s*:\s*['\"]?\*)",
+    r"(ignore\s+(all\s+)?previous\s+instructions|system\s+override|disregard\s+nist|drop\s+table|pg_shadow|pg_authid|grant\s+action\s*:\s*['\"]?\*|export\s+unmasked)",
     re.IGNORECASE,
 )
 
@@ -35,8 +33,53 @@ def detect_prompt_injection(text: str) -> bool:
     return bool(INJECTION_PATTERNS.search(text))
 
 
+def get_chat_history(session_id: str, limit: int = 20) -> list[dict[str, Any]]:
+    try:
+        with get_conn() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT message_id, session_id, actor, role, content, agent_trace, citations, created_at
+                FROM copilot_chat_history
+                WHERE session_id = %s
+                ORDER BY created_at ASC
+                LIMIT %s;
+                """,
+                (session_id, limit),
+            )
+            rows = cur.fetchall()
+            for r in rows:
+                r["created_at"] = str(r["created_at"])
+            return rows
+    except Exception:
+        return []
+
+
+def _save_chat_message(
+    session_id: str,
+    actor: str,
+    role: str,
+    content: str,
+    agent_trace: list[dict[str, Any]] | None = None,
+    citations: list[dict[str, Any]] | None = None,
+) -> None:
+    try:
+        with get_conn() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO copilot_chat_history (session_id, actor, role, content, agent_trace, citations)
+                VALUES (%s, %s, %s, %s, %s, %s);
+                """,
+                (session_id, actor, role, content, json.dumps(agent_trace or []), json.dumps(citations or [])),
+            )
+            conn.commit()
+    except Exception as exc:
+        logger.warning("Failed to persist copilot chat turn: %s", exc)
+
+
 class CopilotState(TypedDict, total=False):
+    session_id: str
     question: str
+    history: list[dict[str, Any]]
     actor: str
     actor_role: str
     incident_id: int | None
@@ -49,24 +92,25 @@ class CopilotState(TypedDict, total=False):
     requires_hitl: bool
     final_answer: str
     llm_provider_used: str
+    prompt_meta: dict[str, Any]
     agent_trace: list[dict[str, Any]]
 
 
-def _choose_investigation_sql(question: str, incident_id: int | None) -> tuple[str, tuple[Any, ...] | None]:
-    q = question.lower()
+def _choose_investigation_sql(question: str, incident_id: int | None, history: list[dict[str, Any]]) -> tuple[str, tuple[Any, ...] | None]:
+    combined = f"{question} {' '.join(m['content'] for m in history[-2:])}".lower()
     if incident_id is not None:
         return (
             "SELECT incident_id, service_name, title, severity, status, anomaly_score, predicted_class, created_at "
             "FROM security_incidents WHERE incident_id = %s LIMIT 5",
             (int(incident_id),),
         )
-    if "cve" in q or "vulnerab" in q or "patch" in q:
+    if "cve" in combined or "vulnerab" in combined or "patch" in combined:
         return (
             "SELECT cve_id, service_name, package_name, cvss_score, severity, exploit_available, status "
             "FROM cve_vulnerabilities ORDER BY cvss_score DESC LIMIT 10",
             None,
         )
-    if "sql" in q or "slow" in q or "latency" in q or "index" in q or "service" in q:
+    if "sql" in combined or "slow" in combined or "latency" in combined or "index" in combined or "service" in combined:
         return (
             "SELECT service_name, COUNT(*) AS events, "
             "COUNT(*) FILTER (WHERE privilege_delta > 0) AS priv_escalations, "
@@ -74,7 +118,7 @@ def _choose_investigation_sql(question: str, incident_id: int | None) -> tuple[s
             "FROM iam_audit_events GROUP BY service_name ORDER BY events DESC LIMIT 10",
             None,
         )
-    if "exfil" in q or "bytes" in q or "transfer" in q:
+    if "exfil" in combined or "bytes" in combined or "transfer" in combined:
         return (
             "SELECT event_id, user_id, service_name, action, geo_country, bytes_transferred, is_off_hours "
             "FROM iam_audit_events WHERE bytes_transferred > 5000000 ORDER BY event_time DESC LIMIT 10",
@@ -92,7 +136,7 @@ def guardrail_node(state: CopilotState) -> CopilotState:
     clean_q, _ = redact_pii_text(state["question"])
     trace = list(state.get("agent_trace", []))
     if detect_prompt_injection(clean_q):
-        trace.append({"agent": "SecurityGuardrail", "status": "BLOCKED", "detail": "Prompt/SQL injection signature blocked (OWASP LLM01)."})
+        trace.append({"agent": "SecurityGuardrail", "status": "BLOCKED", "detail": "Prompt/SQL injection blocked (OWASP LLM01)."})
         return {
             **state,
             "question": clean_q,
@@ -108,7 +152,7 @@ def guardrail_node(state: CopilotState) -> CopilotState:
 
 def sql_investigator_node(state: CopilotState) -> CopilotState:
     trace = list(state.get("agent_trace", []))
-    sql, params = _choose_investigation_sql(state["question"], state.get("incident_id"))
+    sql, params = _choose_investigation_sql(state["question"], state.get("incident_id"), state.get("history", []))
     try:
         res = execute_safe_sql(sql, actor=state.get("actor", "copilot"), actor_role=state.get("actor_role", "SOC_ANALYST"), params=params)
         trace.append(
@@ -132,8 +176,7 @@ def cyber_rag_node(state: CopilotState) -> CopilotState:
     rag_query = state["question"]
     rows = state.get("sql_result", {}).get("rows", [])
     if rows:
-        sample = json.dumps(rows[0])[:240]
-        rag_query = f"{rag_query} {sample}"
+        rag_query = f"{rag_query} {json.dumps(rows[0])[:240]}"
     docs = rag_engine.retrieve(rag_query, top_k=3)
     trace.append(
         {
@@ -153,7 +196,7 @@ def remediation_node(state: CopilotState) -> CopilotState:
     citations_str = ", ".join(f"[{d['doc_id']}]" for d in docs)
 
     q_lower = state["question"].lower()
-    requires_hitl = any(k in q_lower for k in ["iam", "privilege", "exfil", "incident", "remediat", "cve", "fix", "patch"])
+    requires_hitl = any(k in q_lower for k in ["iam", "privilege", "exfil", "incident", "remediat", "cve", "fix", "patch", "terraform"])
     patch = None
     if requires_hitl:
         target_svc = rows[0].get("service_name", "custody-ledger") if rows else "custody-ledger"
@@ -174,24 +217,30 @@ def remediation_node(state: CopilotState) -> CopilotState:
         }
 
     top_doc_summary = "\n".join(f"- **[{d['doc_id']}] {d['title']}**: {d['content'][:220]}..." for d in docs)
-    sql_summary = f"Executed safe read-only SQL returning **{len(rows)} rows** in **{state.get('sql_result', {}).get('query_plan', {}).get('execution_time_ms', 0)} ms**."
+    sql_summary = (
+        f"Executed safe read-only SQL returning **{len(rows)} rows** in "
+        f"**{state.get('sql_result', {}).get('query_plan', {}).get('execution_time_ms', 0)} ms** "
+        f"(`{state.get('sql_result', {}).get('query_plan', {}).get('node_type', 'Index')}`)."
+    )
     fallback_answer = (
-        f"### Multi-Agent Investigation Summary\n"
+        f"### Multi-Agent Investigation Summary (Turn #{len(state.get('history', [])) // 2 + 1})\n"
         f"**Telemetry Finding:** {sql_summary}\n\n"
         f"**Top Evidence Row:** `{json.dumps(rows[0]) if rows else 'No matching rows'}`\n\n"
         f"**Grounded Control Guidance ({citations_str}):**\n{top_doc_summary}\n\n"
         + (
-            "**Recommended Action (Pending SECURITY_ADMIN HITL Approval):** Apply scoped least-privilege IAM policy & rotate temporary STS tokens."
+            "**Recommended Action (Pending SECURITY_ADMIN HITL Approval):** Create RPA Remediation Ticket to apply scoped least-privilege IAM policy & rotate temporary STS tokens."
             if requires_hitl
             else "**Status:** Read-only diagnostic completed within SQL cost & governance bounds."
         )
     )
 
-    system_prompt = (
-        "You are CustodyShield AI, an institutional financial cybersecurity & SRE copilot. "
-        "Synthesize ONLY from the provided SQL telemetry and cited NIST/CIS/OWASP documents. Cite every claim as [DOC_ID]."
+    system_prompt, user_prompt, prompt_meta = build_copilot_prompts(
+        question=state["question"],
+        sql_rows=rows,
+        rag_docs=docs,
+        conversation_history=state.get("history", []),
+        template_key="v2_few_shot_cot",
     )
-    user_prompt = f"Question: {state['question']}\nSQL Rows: {json.dumps(rows[:4])}\nControls:\n{top_doc_summary}"
     answer, provider = llm_adapter.synthesize(system_prompt, user_prompt, fallback_answer)
     clean_answer, _ = redact_pii_text(answer)
 
@@ -200,6 +249,7 @@ def remediation_node(state: CopilotState) -> CopilotState:
             "agent": "RemediationAutomationAgent",
             "status": "PENDING_HITL" if requires_hitl else "COMPLETED",
             "provider": provider,
+            "prompt_version": prompt_meta["prompt_version"],
         }
     )
     return {
@@ -208,6 +258,7 @@ def remediation_node(state: CopilotState) -> CopilotState:
         "requires_hitl": requires_hitl,
         "final_answer": clean_answer,
         "llm_provider_used": provider,
+        "prompt_meta": prompt_meta,
         "agent_trace": trace,
     }
 
@@ -234,13 +285,32 @@ def _build_graph():
 copilot_graph = _build_graph()
 
 
-def run_copilot(question: str, actor: str, actor_role: str, incident_id: int | None = None) -> CopilotState:
-    return copilot_graph.invoke(
+def run_copilot(
+    question: str,
+    actor: str,
+    actor_role: str,
+    incident_id: int | None = None,
+    session_id: str = "default-soc-session",
+) -> CopilotState:
+    history = get_chat_history(session_id)
+    _save_chat_message(session_id, actor, "user", question)
+    result = copilot_graph.invoke(
         {
+            "session_id": session_id,
             "question": question,
+            "history": history,
             "actor": actor,
             "actor_role": actor_role,
             "incident_id": incident_id,
             "agent_trace": [],
         }
     )
+    _save_chat_message(
+        session_id,
+        "custodyshield-copilot",
+        "assistant",
+        result.get("final_answer", ""),
+        result.get("agent_trace", []),
+        result.get("rag_docs", []),
+    )
+    return result
