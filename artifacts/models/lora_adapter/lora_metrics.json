@@ -1,0 +1,16 @@
+{
+  "architecture": "2-Layer PyTorch TransformerEncoder + LoRA (rank=4)",
+  "total_parameters": 106180,
+  "trainable_lora_parameters": 772,
+  "trainable_param_pct": 0.73,
+  "baseline_zero_shot_acc": 0.25,
+  "baseline_zero_shot_f1": 0.1,
+  "lora_finetuned_acc": 1.0,
+  "lora_finetuned_f1": 1.0,
+  "classes": [
+    "IAM_PRIVILEGE_ESCALATION",
+    "DATA_EXFILTRATION",
+    "VULNERABILITY_RCE",
+    "SQL_PERFORMANCE_ISSUE"
+  ]
+}

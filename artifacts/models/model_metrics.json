@@ -1,0 +1,16 @@
+{
+  "model_version": "v1.0.0",
+  "isolation_forest_roc_auc": 0.99531,
+  "pytorch_autoencoder_roc_auc": 0.99901,
+  "hybrid_anomaly_pr_auc": 0.89715,
+  "supervised_macro_f1": 0.91323,
+  "ae_threshold": 0.450713,
+  "train_rows": 200000,
+  "test_rows": 50000,
+  "per_class_f1": {
+    "NORMAL": 0.9989,
+    "PRIVILEGE_ESCALATION": 0.9651,
+    "DATA_EXFILTRATION": 0.9141,
+    "BRUTE_FORCE": 0.7748
+  }
+}

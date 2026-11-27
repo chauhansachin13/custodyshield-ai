@@ -1,0 +1,85 @@
+{
+  "overall_status": "HEALTHY",
+  "sample_size": 5000,
+  "drifted_feature_count": 0,
+  "drifted_features": [],
+  "features": [
+    {
+      "feature": "log_bytes",
+      "psi": 0.0018,
+      "ks_stat": 0.0265,
+      "ks_pvalue": 0.483823,
+      "drifted": false
+    },
+    {
+      "feature": "log_latency",
+      "psi": 0.0015,
+      "ks_stat": 0.04,
+      "ks_pvalue": 0.081515,
+      "drifted": false
+    },
+    {
+      "feature": "privilege_delta",
+      "psi": 0.0,
+      "ks_stat": 0.0045,
+      "ks_pvalue": 1.0,
+      "drifted": false
+    },
+    {
+      "feature": "is_off_hours_num",
+      "psi": 0.0,
+      "ks_stat": 0.3725,
+      "ks_pvalue": 0.0,
+      "drifted": false
+    },
+    {
+      "feature": "is_auth_failure",
+      "psi": 0.0,
+      "ks_stat": 0.001,
+      "ks_pvalue": 1.0,
+      "drifted": false
+    },
+    {
+      "feature": "is_server_error",
+      "psi": 0.0,
+      "ks_stat": 0.0025,
+      "ks_pvalue": 1.0,
+      "drifted": false
+    },
+    {
+      "feature": "is_high_risk_service",
+      "psi": 0.0,
+      "ks_stat": 0.0305,
+      "ks_pvalue": 0.310076,
+      "drifted": false
+    },
+    {
+      "feature": "is_high_risk_action",
+      "psi": 0.0,
+      "ks_stat": 0.0145,
+      "ks_pvalue": 0.984577,
+      "drifted": false
+    },
+    {
+      "feature": "is_untrusted_geo",
+      "psi": 0.0,
+      "ks_stat": 0.001,
+      "ks_pvalue": 1.0,
+      "drifted": false
+    },
+    {
+      "feature": "bytes_per_ms",
+      "psi": 0.0023,
+      "ks_stat": 0.033,
+      "ks_pvalue": 0.226242,
+      "drifted": false
+    },
+    {
+      "feature": "priv_x_offhours",
+      "psi": 0.0,
+      "ks_stat": 0.0045,
+      "ks_pvalue": 1.0,
+      "drifted": false
+    }
+  ]
+}
