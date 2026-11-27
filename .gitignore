@@ -1,0 +1,38 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ML / Data Artifacts (generated locally via bootstrap)
+mlruns/
+artifacts/mlflow.db
+artifacts/models/*.pkl
+artifacts/models/*.skops
+artifacts/models/*.pt
+artifacts/models/baseline_stats.json
+artifacts/models/lora_adapter/*.pt
+data/generated/*
+!data/generated/dq_report.json
+!data/generated/sql_benchmark.json
+
+# Java / Maven
+services/java-gateway/target/
+*.jar
+*.class
+
+# Node / Frontend
+apps/web-dashboard/node_modules/
+apps/web-dashboard/dist/
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.local
+*.pem
+*.key
+.DS_Store

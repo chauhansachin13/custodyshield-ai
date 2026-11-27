@@ -1,0 +1,11 @@
+[tool.pytest.ini_options]
+pythonpath = [".", "services/ai-engine"]
+testpaths = ["services/ai-engine/tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]

@@ -1,0 +1,75 @@
+name: CustodyShield CI/CD & DevSecOps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-ai-ml-security:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: custodyshield
+          POSTGRES_USER: custody_ci
+          POSTGRES_PASSWORD: custody_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Python dependencies
+        run: pip install -r services/ai-engine/requirements.txt
+      - name: Initialize DB, generate data, run Governance ETL & train models
+        env:
+          DATABASE_URL: postgresql://custody_ci:custody_ci_password@localhost:5432/custodyshield
+        run: |
+          PGPASSWORD=custody_ci_password psql -h localhost -U custody_ci -d custodyshield -f db/schema.sql
+          python data_pipeline/generate_synthetic_data.py --events 25000
+          python data_pipeline/spark_governance_etl.py --engine pandas
+          python db/sql_tuning_benchmark.py
+          python ml_pipeline/train_models.py
+          python ml_pipeline/train_transformer_lora.py
+          python ml_pipeline/drift_monitor.py
+      - name: Lint (Ruff), SAST (Bandit) & IaC Security Scan
+        run: |
+          ruff check data_pipeline ml_pipeline services/ai-engine infra/verify_iac.py db/sql_tuning_benchmark.py
+          bandit -r services/ai-engine/app ml_pipeline data_pipeline infra/verify_iac.py
+          python infra/verify_iac.py
+      - name: Run Pytest Suite
+        env:
+          DATABASE_URL: postgresql://custody_ci:custody_ci_password@localhost:5432/custodyshield
+        run: pytest -v services/ai-engine/tests
+
+  java-middle-tier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build and test Java Spring Boot gateway
+        working-directory: services/java-gateway
+        run: mvn -B test
+
+  react-dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install and build React dashboard
+        working-directory: apps/web-dashboard
+        run: npm ci && npm run build
