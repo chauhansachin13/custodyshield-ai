@@ -1,0 +1,270 @@
+{
+  "comparisons": [
+    {
+      "id": "Q1_SERVICE_TIMELINE",
+      "name": "Service-Scoped Security Timeline (Composite B-Tree Index)",
+      "tuning_note": "Composite B-Tree (service_name, event_time DESC) replaces Parallel Seq Scan + Sort.",
+      "before": {
+        "execution_time_ms": 6.45,
+        "planning_time_ms": 0.048,
+        "median_wall_ms": 7.084,
+        "node_type": "Limit -> Gather Merge -> Sort",
+        "shared_hit_blocks": 6420,
+        "shared_read_blocks": 0,
+        "actual_rows": 100
+      },
+      "after": {
+        "execution_time_ms": 0.019,
+        "planning_time_ms": 0.013,
+        "median_wall_ms": 0.223,
+        "node_type": "Limit -> Index Scan (idx_audit_service_time)",
+        "shared_hit_blocks": 13,
+        "shared_read_blocks": 0,
+        "actual_rows": 100
+      },
+      "speedup_x": 339.47
+    },
+    {
+      "id": "Q2_USER_BEHAVIOR_LOOKBACK",
+      "name": "User Behavioral Anomaly Lookback (Covering Index-Only Scan)",
+      "tuning_note": "Covering index INCLUDE (action, status_code, bytes_transferred, privilege_delta, is_off_hours) eliminates heap fetches.",
+      "before": {
+        "execution_time_ms": 5.62,
+        "planning_time_ms": 0.053,
+        "median_wall_ms": 6.24,
+        "node_type": "Limit -> Gather Merge -> Sort",
+        "shared_hit_blocks": 6420,
+        "shared_read_blocks": 0,
+        "actual_rows": 250
+      },
+      "after": {
+        "execution_time_ms": 0.027,
+        "planning_time_ms": 0.012,
+        "median_wall_ms": 0.166,
+        "node_type": "Limit -> Index Only Scan (idx_audit_user_time_covering)",
+        "shared_hit_blocks": 7,
+        "shared_read_blocks": 0,
+        "actual_rows": 250
+      },
+      "speedup_x": 208.15
+    },
+    {
+      "id": "Q3_SUSPICIOUS_PARTIAL",
+      "name": "High-Risk Suspicious Event Triage (Partial Index)",
+      "tuning_note": "Partial index indexes only ~3% anomalous rows instead of 100% of 250k+ rows.",
+      "before": {
+        "execution_time_ms": 7.145,
+        "planning_time_ms": 0.038,
+        "median_wall_ms": 8.139,
+        "node_type": "Limit -> Gather Merge -> Sort",
+        "shared_hit_blocks": 6420,
+        "shared_read_blocks": 0,
+        "actual_rows": 100
+      },
+      "after": {
+        "execution_time_ms": 0.018,
+        "planning_time_ms": 0.03,
+        "median_wall_ms": 0.164,
+        "node_type": "Limit -> Index Scan (idx_audit_suspicious_partial)",
+        "shared_hit_blocks": 55,
+        "shared_read_blocks": 0,
+        "actual_rows": 100
+      },
+      "speedup_x": 396.94
+    },
+    {
+      "id": "Q4_TIMERANGE_BRIN",
+      "name": "30-Day Chronological Window Aggregation (BRIN Index)",
+      "tuning_note": "BRIN index on monotonically ordered event_time prunes 95%+ of heap pages at <100 KB index size.",
+      "before": {
+        "execution_time_ms": 5.807,
+        "planning_time_ms": 0.052,
+        "median_wall_ms": 6.45,
+        "node_type": "Aggregate -> Gather Merge -> Sort",
+        "shared_hit_blocks": 6362,
+        "shared_read_blocks": 0,
+        "actual_rows": 5
+      },
+      "after": {
+        "execution_time_ms": 1.039,
+        "planning_time_ms": 0.014,
+        "median_wall_ms": 1.396,
+        "node_type": "Aggregate -> Bitmap Heap Scan -> Bitmap Index Scan (idx_audit_event_time_brin)",
+        "shared_hit_blocks": 266,
+        "shared_read_blocks": 0,
+        "actual_rows": 5
+      },
+      "speedup_x": 5.59
+    }
+  ],
+  "db_stats": {
+    "tables": [
+      {
+        "table": "iam_audit_events",
+        "live_rows": 250000,
+        "seq_scan": 140,
+        "idx_scan": 0,
+        "total_size": "95 MB"
+      },
+      {
+        "table": "mv_service_hourly_risk",
+        "live_rows": 3605,
+        "seq_scan": 3,
+        "idx_scan": 0,
+        "total_size": "680 kB"
+      },
+      {
+        "table": "users",
+        "live_rows": 120,
+        "seq_scan": 4,
+        "idx_scan": 250001,
+        "total_size": "48 kB"
+      },
+      {
+        "table": "kb_documents",
+        "live_rows": 10,
+        "seq_scan": 4,
+        "idx_scan": 10,
+        "total_size": "120 kB"
+      },
+      {
+        "table": "cve_vulnerabilities",
+        "live_rows": 8,
+        "seq_scan": 4,
+        "idx_scan": 8,
+        "total_size": "72 kB"
+      },
+      {
+        "table": "governance_audit_log",
+        "live_rows": 1,
+        "seq_scan": 2,
+        "idx_scan": 0,
+        "total_size": "32 kB"
+      },
+      {
+        "table": "ml_model_registry",
+        "live_rows": 0,
+        "seq_scan": 2,
+        "idx_scan": 0,
+        "total_size": "24 kB"
+      },
+      {
+        "table": "security_incidents",
+        "live_rows": 0,
+        "seq_scan": 4,
+        "idx_scan": 0,
+        "total_size": "24 kB"
+      }
+    ],
+    "indexes": [
+      {
+        "index_name": "idx_audit_user_time_covering",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "17 MB"
+      },
+      {
+        "index_name": "idx_audit_raw_payload_gin",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "14 MB"
+      },
+      {
+        "index_name": "idx_audit_service_time",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "9520 kB"
+      },
+      {
+        "index_name": "iam_audit_events_pkey",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "5496 kB"
+      },
+      {
+        "index_name": "idx_audit_suspicious_partial",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "432 kB"
+      },
+      {
+        "index_name": "idx_mv_service_hourly_risk_pk",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "152 kB"
+      },
+      {
+        "index_name": "idx_kb_content_trgm",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "88 kB"
+      },
+      {
+        "index_name": "idx_cve_desc_trgm",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "40 kB"
+      },
+      {
+        "index_name": "idx_audit_event_time_brin",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "24 kB"
+      },
+      {
+        "index_name": "users_pkey",
+        "idx_scan": 250001,
+        "idx_tup_read": 250001,
+        "index_size": "16 kB"
+      },
+      {
+        "index_name": "kb_documents_pkey",
+        "idx_scan": 10,
+        "idx_tup_read": 0,
+        "index_size": "16 kB"
+      },
+      {
+        "index_name": "cve_vulnerabilities_pkey",
+        "idx_scan": 8,
+        "idx_tup_read": 0,
+        "index_size": "16 kB"
+      },
+      {
+        "index_name": "users_username_key",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "16 kB"
+      },
+      {
+        "index_name": "governance_audit_log_pkey",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "16 kB"
+      },
+      {
+        "index_name": "ml_model_registry_model_name_version_key",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "8192 bytes"
+      },
+      {
+        "index_name": "ml_model_registry_pkey",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "8192 bytes"
+      },
+      {
+        "index_name": "security_incidents_pkey",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "8192 bytes"
+      },
+      {
+        "index_name": "idx_incidents_open_priority",
+        "idx_scan": 0,
+        "idx_tup_read": 0,
+        "index_size": "8192 bytes"
+      }
+    ]
+  }
+}

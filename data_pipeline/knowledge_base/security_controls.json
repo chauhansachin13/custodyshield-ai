@@ -1,0 +1,82 @@
+[
+  {
+    "doc_id": "NIST-AC-6",
+    "title": "NIST SP 800-53 AC-6: Least Privilege & Privilege Escalation Control",
+    "category": "NIST_800_53",
+    "chunk_index": 0,
+    "content": "Control AC-6 requires organizations to employ the principle of least privilege, allowing only authorized accesses for users and processes necessary to accomplish assigned institutional custody tasks. Wildcard actions (*:*) and privilege_delta > 0 during off-hours or without MFA verification violate AC-6(1) and AC-6(5). Immediate containment: revoke temporary STS credentials, restrict IAM policy actions to explicit read-only ARNs, and require dual-control SECURITY_ADMIN approval before restoring elevated roles.",
+    "metadata": {"framework": "NIST SP 800-53 Rev 5", "severity": "CRITICAL", "control_family": "Access Control"}
+  },
+  {
+    "doc_id": "NIST-AU-6",
+    "title": "NIST SP 800-53 AU-6: Audit Record Review, Analysis, and PII Redaction",
+    "category": "NIST_800_53",
+    "chunk_index": 0,
+    "content": "Control AU-6 mandates continuous correlation of IAM, API gateway, and database audit logs to detect unauthorized institutional asset access. Per data governance policies, raw audit payloads must undergo deterministic PII redaction (masking client emails, SSNs, bearer tokens, and custody account identifiers) before ingestion into analytics warehouses or generative AI prompts.",
+    "metadata": {"framework": "NIST SP 800-53 Rev 5", "severity": "HIGH", "control_family": "Audit and Accountability"}
+  },
+  {
+    "doc_id": "CIS-AWS-1.16",
+    "title": "CIS AWS Foundations 1.16: Prohibit Full Administrative Wildcard IAM Policies",
+    "category": "CIS_CLOUD",
+    "chunk_index": 0,
+    "content": "CIS Benchmark 1.16 requires ensuring IAM policies do not allow full '*:*' administrative privileges. Any policy statement containing Effect=Allow with Action='*' or Resource='*' on production custody or KMS buckets must be remediated by scoping Action to explicit service verbs (e.g., s3:GetObject, kms:Decrypt) and binding Resource to specific bucket or key ARNs with aws:PrincipalOrgID conditions.",
+    "metadata": {"framework": "CIS AWS v3.0", "severity": "CRITICAL", "control_family": "IAM"}
+  },
+  {
+    "doc_id": "CIS-AZURE-5.1",
+    "title": "CIS Azure Benchmark 5.1: Enforce Private Endpoints & Encryption at Rest on Postgres",
+    "category": "CIS_CLOUD",
+    "chunk_index": 0,
+    "content": "Production PostgreSQL Flexible Servers and object storage accounts holding financial telemetry must disable public_network_access, enforce TLS 1.2+, enable customer-managed KMS/Key Vault encryption at rest, and restrict access via private VNet/VPC subnets and Entra ID or IAM database authentication.",
+    "metadata": {"framework": "CIS Azure v2.1", "severity": "HIGH", "control_family": "Cloud Database Security"}
+  },
+  {
+    "doc_id": "OWASP-API1",
+    "title": "OWASP API1:2023 & API3:2023: Broken Object Level Authorization & Excessive Data Exposure",
+    "category": "OWASP_API",
+    "chunk_index": 0,
+    "content": "Custody and settlement APIs (custody-ledger, settlement-api, nav-pricing) must validate object-level ownership and RBAC claims on every REST request. Sudden spikes in bytes_transferred (>5 MB) on EXPORT_CLIENT_POSITIONS or bulk sequential object queries indicate potential BOLA data exfiltration. Mitigation includes strict JWT role validation, response pagination limits, and rate limiting.",
+    "metadata": {"framework": "OWASP API Top 10", "severity": "CRITICAL", "control_family": "Application Security"}
+  },
+  {
+    "doc_id": "OWASP-LLM01",
+    "title": "OWASP LLM01 & LLM02: Prompt Injection and Insecure SQL Output Handling",
+    "category": "OWASP_API",
+    "chunk_index": 0,
+    "content": "Agentic Text-to-SQL and RAG copilots must treat retrieved documents and user chat inputs as untrusted data. Never execute LLM-generated SQL directly: enforce read-only AST/keyword validation (SELECT/WITH only), prohibit DDL/DML (DROP, DELETE, UPDATE, ALTER, COPY), verify query cost via EXPLAIN before execution, inject mandatory LIMIT bounds, and strip prompt-injection directives such as 'ignore previous instructions'.",
+    "metadata": {"framework": "OWASP LLM Top 10", "severity": "CRITICAL", "control_family": "GenAI Security"}
+  },
+  {
+    "doc_id": "RUNBOOK-EXFIL-01",
+    "title": "Custody SOC Runbook 01: High-Volume Off-Hours Position Exfiltration Response",
+    "category": "SOC_RUNBOOK",
+    "chunk_index": 0,
+    "content": "When an incident triggers CRITICAL_EXFILTRATION (off-hours=true, bytes_transferred > 5MB on custody-ledger or swift-gateway), the SOC Analyst must: (1) correlate last 24h user sessions via indexed user_id + event_time lookup; (2) check source_ip geo anomalies; (3) temporarily suspend export privileges via scoped IAM policy diff; (4) escalate to SECURITY_ADMIN for Human-in-the-Loop remediation approval.",
+    "metadata": {"framework": "State Street Style SOC Runbook", "severity": "CRITICAL", "control_family": "Incident Response"}
+  },
+  {
+    "doc_id": "RUNBOOK-CVE-02",
+    "title": "Custody SOC Runbook 02: Critical CVE Triage & Dependency Patch Workflow",
+    "category": "SOC_RUNBOOK",
+    "chunk_index": 0,
+    "content": "Vulnerabilities with CVSS >= 9.0 or exploit_available=true in internet-facing or middle-tier services (java-gateway, ai-engine, swift-gateway) require immediate patch verification within 24 hours. Pin fixed_version in requirements.txt or pom.xml, run automated Bandit/Trivy/Maven dependency-check scans in CI, and deploy zero-downtime rolling updates.",
+    "metadata": {"framework": "Vulnerability Management SOP", "severity": "HIGH", "control_family": "Vulnerability Management"}
+  },
+  {
+    "doc_id": "SQL-TUNE-01",
+    "title": "PostgreSQL Production Runbook: Resolving Sequential Scans & Query Saturation",
+    "category": "SQL_TUNING",
+    "chunk_index": 0,
+    "content": "When live database latency spikes on iam_audit_events (>100ms), inspect EXPLAIN (ANALYZE, BUFFERS) and pg_stat_user_indexes. Replace unbounded LIKE '%term%' or unindexed timestamp range scans with BRIN indexes on event_time, composite B-Tree indexes (service_name, event_time DESC), partial indexes targeting anomalous rows, and INCLUDE covering columns to achieve Index-Only Scans without heap fetches. Run ANALYZE after bulk loads so planner cardinality estimates stay accurate.",
+    "metadata": {"framework": "DB Reliability Engineering", "severity": "MEDIUM", "control_family": "SQL Performance"}
+  },
+  {
+    "doc_id": "MLOPS-DRIFT-03",
+    "title": "MLOps Governance Standard: Model Drift Thresholds & Automated Retraining Gate",
+    "category": "SOC_RUNBOOK",
+    "chunk_index": 0,
+    "content": "Production anomaly detection models must track Population Stability Index (PSI) and Kolmogorov-Smirnov (KS) p-values across core behavioral features (bytes_transferred, privilege_delta, latency_ms). PSI >= 0.25 or KS p-value < 0.01 triggers an automated drift warning, logs an event in governance_audit_log, and runs the MLflow retraining pipeline with a strict PR-AUC promotion gate before replacing the active model.",
+    "metadata": {"framework": "SR 11-7 Model Risk Management", "severity": "HIGH", "control_family": "MLOps Governance"}
+  }
+]

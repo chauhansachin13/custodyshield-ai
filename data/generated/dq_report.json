@@ -1,0 +1,7 @@
+{
+  "total_rows": 250020,
+  "valid_rows": 250000,
+  "quarantined_rows": 20,
+  "pii_redactions_applied": 10000,
+  "pass_rate": 0.99992
+}
