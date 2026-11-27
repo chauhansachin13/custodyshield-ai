@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: custodyshield
+      POSTGRES_USER: custody_app
+      POSTGRES_PASSWORD: custody_local_dev_pw
+    ports:
+      - "5432:5432"
+    volumes:
+      - ../db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U custody_app -d custodyshield"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ai-engine:
+    build:
+      context: ..
+      dockerfile: services/ai-engine/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://custody_app:custody_local_dev_pw@postgres:5432/custodyshield
+      JWT_SECRET: custodyshield-docker-dev-secret-change-in-prod
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  java-gateway:
+    build:
+      context: ..
+      dockerfile: services/java-gateway/Dockerfile
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/custodyshield
+      SPRING_DATASOURCE_USERNAME: custody_app
+      SPRING_DATASOURCE_PASSWORD: custody_local_dev_pw
+      AI_ENGINE_URL: http://ai-engine:8000
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-engine:
+        condition: service_healthy
+
+  web-dashboard:
+    build:
+      context: ..
+      dockerfile: apps/web-dashboard/Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - ai-engine
+      - java-gateway
