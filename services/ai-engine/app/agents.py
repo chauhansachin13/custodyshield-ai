@@ -54,6 +54,18 @@ def get_chat_history(session_id: str, limit: int = 20) -> list[dict[str, Any]]:
         return []
 
 
+def clear_chat_history(session_id: str) -> int:
+    try:
+        with get_conn() as conn, conn.cursor() as cur:
+            cur.execute("DELETE FROM copilot_chat_history WHERE session_id = %s;", (session_id,))
+            deleted = cur.rowcount or 0
+            conn.commit()
+        return deleted
+    except Exception as exc:
+        logger.warning("Failed to clear chat session: %s", exc)
+        return 0
+
+
 def _save_chat_message(
     session_id: str,
     actor: str,
@@ -104,6 +116,32 @@ def _choose_investigation_sql(question: str, incident_id: int | None, history: l
             "FROM security_incidents WHERE incident_id = %s LIMIT 5",
             (int(incident_id),),
         )
+    user_match = re.search(r"\buser[_\s#:-]*(\d+)\b", combined)
+    if user_match:
+        return (
+            "SELECT event_time, service_name, action, status_code, bytes_transferred, privilege_delta, is_off_hours "
+            "FROM iam_audit_events WHERE user_id = %s ORDER BY event_time DESC LIMIT 10",
+            (int(user_match.group(1)),),
+        )
+    for svc in ("custody-ledger", "iam-sts", "swift-gateway", "settlement-api", "nav-pricing"):
+        if svc in combined:
+            return (
+                "SELECT event_id, event_time, user_id, action, status_code, bytes_transferred, privilege_delta "
+                "FROM iam_audit_events WHERE service_name = %s ORDER BY event_time DESC LIMIT 10",
+                (svc,),
+            )
+    if "ticket" in combined or "rpa" in combined or "playbook" in combined:
+        return (
+            "SELECT ticket_id, ticket_type, target_service, title, status, created_by, approved_by "
+            "FROM remediation_tickets ORDER BY created_at DESC LIMIT 10",
+            None,
+        )
+    if "audit" in combined or "governance" in combined:
+        return (
+            "SELECT audit_id, actor, actor_role, action_type, target_resource, outcome, occurred_at "
+            "FROM governance_audit_log ORDER BY occurred_at DESC LIMIT 10",
+            None,
+        )
     if "cve" in combined or "vulnerab" in combined or "patch" in combined:
         return (
             "SELECT cve_id, service_name, package_name, cvss_score, severity, exploit_available, status "
@@ -112,10 +150,9 @@ def _choose_investigation_sql(question: str, incident_id: int | None, history: l
         )
     if "sql" in combined or "slow" in combined or "latency" in combined or "index" in combined or "service" in combined:
         return (
-            "SELECT service_name, COUNT(*) AS events, "
-            "COUNT(*) FILTER (WHERE privilege_delta > 0) AS priv_escalations, "
-            "ROUND(AVG(latency_ms)::numeric, 2) AS avg_latency_ms "
-            "FROM iam_audit_events GROUP BY service_name ORDER BY events DESC LIMIT 10",
+            "SELECT service_name, SUM(total_requests) AS events, SUM(privilege_escalations) AS priv_escalations, "
+            "ROUND(AVG(avg_latency_ms)::numeric, 2) AS avg_latency_ms "
+            "FROM mv_service_hourly_risk GROUP BY service_name ORDER BY events DESC LIMIT 10",
             None,
         )
     if "exfil" in combined or "bytes" in combined or "transfer" in combined:

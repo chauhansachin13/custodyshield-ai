@@ -34,6 +34,9 @@ export const api = {
   getGatewaySummary: () => request<any>(`${JAVA_GW}/api/gateway/dashboard/summary`, null).catch(() => null),
   getMlMetrics: () => request<any>(`${JAVA_GW}/api/gateway/ml/metrics`, `${AI_API}/api/v1/ml/metrics`),
   runDriftCheck: (token: string) => request<any>(`${JAVA_GW}/api/gateway/ml/drift/check`, `${AI_API}/api/v1/ml/drift/check`, { method: 'POST' }, token),
+  simulateDrift: (token: string) => request<any>(`${JAVA_GW}/api/gateway/ml/drift/simulate`, `${AI_API}/api/v1/ml/drift/simulate`, { method: 'POST' }, token),
+  classifyTextLora: (text: string, token: string) =>
+    request<any>(`${JAVA_GW}/api/gateway/ml/classify-text`, `${AI_API}/api/v1/ml/classify-text`, { method: 'POST', body: JSON.stringify({ text }) }, token),
   retrainMl: (token: string) => request<any>(`${JAVA_GW}/api/gateway/ml/retrain`, `${AI_API}/api/v1/ml/retrain`, { method: 'POST' }, token),
   toggleChaos: (mode: 'degrade_ml' | 'restore_ml', token: string) =>
     request<any>(`${JAVA_GW}/api/gateway/ops/chaos`, `${AI_API}/api/v1/ops/chaos`, { method: 'POST', body: JSON.stringify({ mode }) }, token),
@@ -46,6 +49,11 @@ export const api = {
     request<any>(`${JAVA_GW}/api/gateway/incidents/${id}/escalate`, null, { method: 'POST', headers: { 'X-Actor': actor } }),
   decideIncident: (id: number, decision: 'APPROVE' | 'FALSE_POSITIVE', comment: string, token: string) =>
     request<any>(`${JAVA_GW}/api/gateway/incidents/${id}/decision`, `${AI_API}/api/v1/incidents/${id}/decision`, { method: 'POST', body: JSON.stringify({ decision, comment }) }, token),
+  reopenIncident: (id: number, token: string) =>
+    request<any>(`${JAVA_GW}/api/gateway/incidents/${id}/reopen`, `${AI_API}/api/v1/incidents/${id}/reopen`, { method: 'POST' }, token),
+  clearCopilotHistory: (sessionId: string, token: string) =>
+    request<any>(`${JAVA_GW}/api/gateway/copilot/history?sessionId=${encodeURIComponent(sessionId)}`, `${AI_API}/api/v1/copilot/history?session_id=${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, token),
+  scanRepoSbom: () => request<any>(`${JAVA_GW}/api/gateway/security/scan-repo-sbom`, `${AI_API}/api/v1/security/scan-repo-sbom`),
   getTickets: () => request<any[]>(`${JAVA_GW}/api/gateway/tickets`, `${AI_API}/api/v1/automation/tickets`),
   createTicket: (payload: any, token: string) =>
     request<any>(`${JAVA_GW}/api/gateway/tickets`, `${AI_API}/api/v1/automation/tickets`, { method: 'POST', body: JSON.stringify(payload) }, token),

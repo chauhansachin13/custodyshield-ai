@@ -268,4 +268,35 @@ public class GatewayController {
     public ResponseEntity<Object> scanRepoIac() {
         return aiEngineClient.forwardGet("/api/v1/security/scan-repo-iac", null);
     }
+
+    @GetMapping("/security/scan-repo-sbom")
+    public ResponseEntity<Object> scanRepoSbom() {
+        return aiEngineClient.forwardGet("/api/v1/security/scan-repo-sbom", null);
+    }
+
+    @PostMapping("/ml/classify-text")
+    public ResponseEntity<Object> classifyText(
+            @RequestBody Map<String, Object> body,
+            @RequestHeader(value = "Authorization", required = false) String auth) {
+        return aiEngineClient.forwardPost("/api/v1/ml/classify-text", body, auth);
+    }
+
+    @PostMapping("/ml/drift/simulate")
+    public ResponseEntity<Object> simulateDrift(@RequestHeader(value = "Authorization", required = false) String auth) {
+        return aiEngineClient.forwardPost("/api/v1/ml/drift/simulate", Map.of(), auth);
+    }
+
+    @PostMapping("/incidents/{id}/reopen")
+    public ResponseEntity<Object> reopenIncident(
+            @PathVariable Long id,
+            @RequestHeader(value = "Authorization", required = false) String auth) {
+        return aiEngineClient.forwardPost("/api/v1/incidents/" + id + "/reopen", Map.of(), auth);
+    }
+
+    @DeleteMapping("/copilot/history")
+    public ResponseEntity<Object> clearCopilotHistory(
+            @RequestParam(defaultValue = "default-soc-session") String sessionId,
+            @RequestHeader(value = "Authorization", required = false) String auth) {
+        return aiEngineClient.forwardDelete("/api/v1/copilot/history?session_id=" + sessionId, auth);
+    }
 }

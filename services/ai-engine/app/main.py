@@ -27,7 +27,7 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from app.agents import get_chat_history, run_copilot  # noqa: E402
+from app.agents import clear_chat_history, get_chat_history, run_copilot  # noqa: E402
 from app.auth import Principal, authenticate_user, create_access_token, get_current_principal, require_roles  # noqa: E402
 from app.automation import create_remediation_ticket, execute_remediation_ticket, list_remediation_tickets  # noqa: E402
 from app.config import settings  # noqa: E402
@@ -51,6 +51,7 @@ from app.security_scanner import (  # noqa: E402
     scan_dependencies,
     scan_iac_snippet,
     scan_iam_policy,
+    scan_repo_sbom,
 )
 from data_pipeline.pii_governance import redact_pii_text  # noqa: E402
 from ml_pipeline.drift_monitor import evaluate_drift  # noqa: E402
@@ -191,6 +192,10 @@ class RedactPreviewRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=5000)
 
 
+class ClassifyTextRequest(BaseModel):
+    text: str = Field(..., min_length=5, max_length=1000)
+
+
 # --- Health & Observability ---
 
 
@@ -313,6 +318,34 @@ def run_live_drift_check(
     return report
 
 
+@app.post("/api/v1/ml/drift/simulate")
+def simulate_feature_drift(
+    principal: Principal = Depends(require_roles("SOC_ANALYST", "SECURITY_ADMIN")),
+) -> dict[str, Any]:
+    """Simulate a production telemetry distribution shift so PSI/KS drift alerts can be verified."""
+    baseline_path = settings.model_artifact_dir / "baseline_stats.json"
+    parquet_path = settings.data_dir / "clean_governed_events.parquet"
+    if not baseline_path.exists() or not parquet_path.exists():
+        raise HTTPException(status_code=404, detail="Baseline stats or governed telemetry not found.")
+    df = pd.read_parquet(parquet_path).tail(2500).copy()
+    df["bytes_transferred"] = 42_000_000
+    df["latency_ms"] = 1850.0
+    df["privilege_delta"] = 3
+    report = evaluate_drift(baseline_path, df)
+    log_governance_event(principal.username, principal.role, "SIMULATE_DRIFT", "custodyshield-hybrid", report["overall_status"], {})
+    return report
+
+
+@app.post("/api/v1/ml/classify-text")
+def classify_text_lora(
+    payload: ClassifyTextRequest,
+    principal: Principal = Depends(require_roles("SOC_ANALYST", "SECURITY_ADMIN", "AUDITOR")),
+) -> dict[str, Any]:
+    res = ml_service.classify_security_text(payload.text)
+    log_governance_event(principal.username, principal.role, "LORA_TEXT_CLASSIFY", res["predicted_class"], "SUCCESS", {"backend": res["backend"]})
+    return res
+
+
 @app.post("/api/v1/ml/retrain")
 def trigger_mlops_retrain(
     principal: Principal = Depends(require_roles("SECURITY_ADMIN")),
@@ -397,6 +430,29 @@ def decide_incident(
     return updated
 
 
+@app.post("/api/v1/incidents/{incident_id}/reopen")
+def reopen_incident(
+    incident_id: int,
+    principal: Principal = Depends(require_roles("SOC_ANALYST", "SECURITY_ADMIN")),
+) -> dict[str, Any]:
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE security_incidents
+            SET status = 'OPEN', approved_by = NULL, updated_at = NOW()
+            WHERE incident_id = %s
+            RETURNING incident_id, status;
+            """,
+            (incident_id,),
+        )
+        updated = cur.fetchone()
+        if not updated:
+            raise HTTPException(status_code=404, detail="Incident not found")
+        conn.commit()
+    log_governance_event(principal.username, principal.role, "REOPEN_INCIDENT", f"incident:{incident_id}", "SUCCESS", {})
+    return updated
+
+
 @app.get("/api/v1/automation/tickets")
 def get_automation_tickets(limit: int = 30) -> list[dict[str, Any]]:
     return list_remediation_tickets(limit)
@@ -462,6 +518,15 @@ def query_copilot(
 @app.get("/api/v1/copilot/history")
 def copilot_history(session_id: str = "default-soc-session") -> list[dict[str, Any]]:
     return get_chat_history(session_id)
+
+
+@app.delete("/api/v1/copilot/history")
+def copilot_clear_history(
+    session_id: str = "default-soc-session",
+    principal: Principal = Depends(require_roles("SOC_ANALYST", "SECURITY_ADMIN")),
+) -> dict[str, Any]:
+    deleted = clear_chat_history(session_id)
+    return {"session_id": session_id, "deleted": deleted}
 
 
 @app.get("/api/v1/prompts/ab")
@@ -618,7 +683,40 @@ def analytics_service_risk() -> dict[str, Any]:
             """
         )
         class_dist = [{"predicted_class": r["predicted_class"], "count": int(r["count"])} for r in cur.fetchall()]
-    return {"services": services, "severity_distribution": severity_dist, "class_distribution": class_dist}
+
+        cur.execute(
+            """
+            SELECT to_char(date_trunc('day', bucket_hour), 'MM-DD') AS day,
+                   SUM(total_requests) AS total_requests,
+                   SUM(auth_failures) AS auth_failures,
+                   SUM(privilege_escalations) AS privilege_escalations,
+                   ROUND(AVG(avg_latency_ms)::numeric, 2) AS avg_latency_ms
+            FROM mv_service_hourly_risk
+            GROUP BY date_trunc('day', bucket_hour)
+            ORDER BY date_trunc('day', bucket_hour) ASC;
+            """
+        )
+        daily_trend = [
+            {
+                "day": r["day"],
+                "total_requests": int(r["total_requests"] or 0),
+                "auth_failures": int(r["auth_failures"] or 0),
+                "privilege_escalations": int(r["privilege_escalations"] or 0),
+                "avg_latency_ms": float(r["avg_latency_ms"] or 0.0),
+            }
+            for r in cur.fetchall()
+        ]
+    return {
+        "services": services,
+        "severity_distribution": severity_dist,
+        "class_distribution": class_dist,
+        "daily_trend": daily_trend,
+    }
+
+
+@app.get("/api/v1/security/scan-repo-sbom")
+def scan_repository_sbom() -> dict[str, Any]:
+    return scan_repo_sbom()
 
 
 @app.get("/api/v1/ml/registry")

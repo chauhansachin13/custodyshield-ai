@@ -160,6 +160,29 @@ def scan_dependencies(manifest_text: str) -> dict[str, Any]:
     }
 
 
+def scan_repo_sbom() -> dict[str, Any]:
+    """Scan actual repository dependency manifests (requirements.txt and pom.xml)."""
+    manifests = [
+        Path("services/ai-engine/requirements.txt"),
+        Path("services/java-gateway/pom.xml"),
+    ]
+    scanned = []
+    total_findings = 0
+    total_pkgs = 0
+    for path in manifests:
+        if path.exists():
+            res = scan_dependencies(path.read_text())
+            total_findings += res["finding_count"]
+            total_pkgs += res["packages_scanned"]
+            scanned.append({"file": str(path), **res})
+    return {
+        "manifests": scanned,
+        "total_packages": total_pkgs,
+        "total_findings": total_findings,
+        "compliant": total_findings == 0,
+    }
+
+
 def analyze_iam_posture() -> dict[str, Any]:
     """Inspect live PostgreSQL users & audit events for MFA gaps and privilege creep."""
     with get_conn() as conn, conn.cursor() as cur:

@@ -61,6 +61,19 @@ def test_rbac_sql_advisor_automation_chaos_and_rate_limit() -> None:
     )
     assert pred.status_code == 200
     assert pred.json()["is_anomaly"] is True
+    assert len(pred.json()["feature_attributions"]) >= 1
+
+    lora_cls = client.post(
+        "/api/v1/ml/classify-text",
+        headers={"Authorization": f"Bearer {analyst_tok}"},
+        json={"text": "AssumeRole off-hours privilege escalation on iam-sts without MFA"},
+    )
+    assert lora_cls.status_code == 200
+    assert lora_cls.json()["predicted_class"] == "IAM_PRIVILEGE_ESCALATION"
+
+    drift_sim = client.post("/api/v1/ml/drift/simulate", headers={"Authorization": f"Bearer {analyst_tok}"})
+    assert drift_sim.status_code == 200
+    assert drift_sim.json()["overall_status"] == "RETRAIN_REQUIRED"
 
     chaos_on = client.post("/api/v1/ops/chaos", headers={"Authorization": f"Bearer {admin_tok}"}, json={"mode": "degrade_ml"})
     assert chaos_on.status_code == 200 and chaos_on.json()["degraded_mode"] is True
@@ -115,8 +128,11 @@ def test_rbac_sql_advisor_automation_chaos_and_rate_limit() -> None:
     scorecard = client.get("/api/v1/governance/compliance-scorecard")
     assert scorecard.status_code == 200 and scorecard.json()["overall_score_pct"] >= 60.0
 
-    assert client.get("/api/v1/analytics/service-risk").status_code == 200
+    ana = client.get("/api/v1/analytics/service-risk")
+    assert ana.status_code == 200 and len(ana.json()["daily_trend"]) >= 1
     assert client.get("/api/v1/ml/registry").status_code == 200
+    sbom = client.get("/api/v1/security/scan-repo-sbom")
+    assert sbom.status_code == 200 and sbom.json()["total_packages"] >= 1
     iac_res = client.get("/api/v1/security/scan-repo-iac")
     assert iac_res.status_code == 200 and iac_res.json()["compliant"] is True
     redact_res = client.post("/api/v1/governance/redact-preview", json={"text": "Email alice@statestreet.com SSN 123-45-6789"})

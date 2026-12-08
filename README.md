@@ -1,5 +1,7 @@
 # CustodyShield AI
 
+[![CustodyShield CI/CD & DevSecOps](https://github.com/chauhansachin13/custodyshield-ai/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/chauhansachin13/custodyshield-ai/actions/workflows/ci-cd.yml)
+
 **Institutional Financial Cybersecurity, MLOps, Multi-Agent RAG, RPA Automation & SQL Performance Platform**
 
 CustodyShield AI is an end-to-end enterprise platform modeled on **institutional asset servicing and custody engineering**. It unifies **PySpark data governance & PII redaction**, **PostgreSQL SQL tuning + tracing + index advisory**, **hybrid PyTorch + Scikit-learn + MLflow MLOps with automated retraining gate**, **HuggingFace MiniLM + PEFT LoRA fine-tuning**, **multi-turn LangGraph RAG chatbot with Prompt A/B & adversarial evaluation**, **RPA remediation workflows**, **IAM/Terraform/SBOM security scanners**, a **Java Spring Boot 3.4 middle tier**, a **React TypeScript dashboard**, and **AWS/Azure Terraform + CI/CD**.

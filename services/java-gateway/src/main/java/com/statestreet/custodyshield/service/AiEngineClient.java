@@ -75,6 +75,21 @@ public class AiEngineClient {
         }
     }
 
+    public ResponseEntity<Object> forwardDelete(String path, String bearerToken) {
+        try {
+            var req = restClient.delete().uri(path);
+            if (bearerToken != null && !bearerToken.isBlank()) {
+                req = req.header("Authorization", bearerToken);
+            }
+            Object body = req.retrieve().body(Object.class);
+            return ResponseEntity.ok(body);
+        } catch (HttpStatusCodeException ex) {
+            return ResponseEntity.status(ex.getStatusCode()).body(ex.getResponseBodyAs(Object.class));
+        } catch (Exception ex) {
+            return ResponseEntity.status(503).body(Map.of("detail", "AI Engine unavailable (" + ex.getMessage() + ")"));
+        }
+    }
+
     public Map<String, Object> queryCopilot(String question, Long incidentId, String sessionId, String bearerToken) {
         Map<String, Object> payload = incidentId == null
                 ? Map.of("question", question, "session_id", sessionId == null ? "default-soc-session" : sessionId)
