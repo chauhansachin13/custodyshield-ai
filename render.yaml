@@ -1,0 +1,49 @@
+databases:
+  - name: custodyshield-pg
+    databaseName: custodyshield
+    user: custody_app
+    plan: free
+
+services:
+  - type: web
+    name: custodyshield-ai-engine
+    runtime: python
+    plan: starter
+    buildCommand: |
+      pip install -r services/ai-engine/requirements.txt
+      python data_pipeline/generate_synthetic_data.py --events 15000
+      python data_pipeline/spark_governance_etl.py --engine pandas --skip-db
+      python ml_pipeline/train_models.py --data data/generated/clean_governed_events.parquet --skip-db
+      python ml_pipeline/train_transformer_lora.py --offline
+    startCommand: PYTHONPATH=.:services/ai-engine uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health/live
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: custodyshield-pg
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: LLM_PROVIDER
+        value: anthropic
+      - key: ANTHROPIC_API_KEY
+        sync: false
+
+  - type: web
+    name: custodyshield-java-gateway
+    runtime: docker
+    dockerfilePath: ./services/java-gateway/Dockerfile
+    plan: starter
+    healthCheckPath: /api/gateway/health
+    envVars:
+      - key: AI_ENGINE_URL
+        fromService:
+          type: web
+          name: custodyshield-ai-engine
+          property: url
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false

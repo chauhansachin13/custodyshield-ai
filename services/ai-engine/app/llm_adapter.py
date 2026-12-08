@@ -1,4 +1,4 @@
-"""Pluggable LLM Adapter supporting OpenAI, Azure OpenAI, Gemini, and Deterministic Grounded Synthesis."""
+"""Pluggable LLM Adapter supporting Anthropic Claude, OpenAI, Azure OpenAI, Gemini, and Deterministic Grounded Synthesis."""
 
 from __future__ import annotations
 
@@ -12,7 +12,11 @@ class LLMAdapter:
 
     def synthesize(self, system_prompt: str, user_prompt: str, fallback_text: str) -> tuple[str, str]:
         provider = settings.llm_provider.lower().strip()
-        if provider == "openai" and settings.openai_api_key:
+        if (provider in {"anthropic", "claude"} or (provider == "auto" and settings.anthropic_api_key)) and settings.anthropic_api_key:
+            text = self._call_anthropic(system_prompt, user_prompt)
+            if text:
+                return text, "anthropic_claude"
+        elif provider == "openai" and settings.openai_api_key:
             text = self._call_openai(system_prompt, user_prompt)
             if text:
                 return text, "openai"
@@ -26,6 +30,30 @@ class LLMAdapter:
                 return text, "gemini"
 
         return fallback_text, "deterministic_grounded_local"
+
+    def _call_anthropic(self, system_prompt: str, user_prompt: str) -> str | None:
+        try:
+            resp = httpx.post(
+                "https://api.anthropic.com/v1/messages",
+                headers={
+                    "x-api-key": settings.anthropic_api_key,
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                },
+                json={
+                    "model": settings.anthropic_model,
+                    "max_tokens": 1024,
+                    "temperature": 0.1,
+                    "system": system_prompt,
+                    "messages": [{"role": "user", "content": user_prompt}],
+                },
+                timeout=15.0,
+            )
+            resp.raise_for_status()
+            blocks = resp.json().get("content", [])
+            return "\n".join(b.get("text", "") for b in blocks if b.get("type") == "text").strip() or None
+        except Exception:
+            return None
 
     def _call_openai(self, system_prompt: str, user_prompt: str) -> str | None:
         try:

@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data/generated")
 
     llm_provider: str = "local"
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-sonnet-4-5-20250929"
     openai_api_key: str = ""
     azure_openai_api_key: str = ""
     azure_openai_endpoint: str = ""

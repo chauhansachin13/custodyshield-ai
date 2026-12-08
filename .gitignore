@@ -34,6 +34,7 @@ apps/web-dashboard/dist/
 # Environment & Secrets
 .env
 .env.local
+.netlify/
 *.pem
 *.key
 .DS_Store

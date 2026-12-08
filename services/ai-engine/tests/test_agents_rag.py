@@ -59,3 +59,28 @@ def test_multi_turn_copilot_memory_and_injection_guard() -> None:
         session_id=sid,
     )
     assert atk_state["blocked"] is True
+
+
+def test_anthropic_claude_llm_adapter_and_fallback(monkeypatch) -> None:
+    from app.config import settings
+    from app.llm_adapter import llm_adapter
+
+    class FakeResp:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"content": [{"type": "text", "text": "Claude verified [NIST-AC-6]."}]}
+
+    monkeypatch.setattr(settings, "llm_provider", "anthropic")
+    monkeypatch.setattr(settings, "anthropic_api_key", "sk-ant-test-key")
+    monkeypatch.setattr("httpx.post", lambda *args, **kwargs: FakeResp())
+
+    text, provider = llm_adapter.synthesize("sys", "usr", "fallback")
+    assert provider == "anthropic_claude"
+    assert "[NIST-AC-6]" in text
+
+    monkeypatch.setattr(settings, "anthropic_api_key", "")
+    fb_text, fb_provider = llm_adapter.synthesize("sys", "usr", "fallback")
+    assert fb_provider == "deterministic_grounded_local"
+    assert fb_text == "fallback"
