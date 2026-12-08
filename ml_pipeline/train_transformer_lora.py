@@ -42,12 +42,12 @@ TEMPLATES_BY_CLASS: dict[int, list[str]] = {
         "API endpoint {svc} returned massive unpaginated client position payload",
     ],
     2: [
-        "CVE-{num} critical remote code execution in {svc} dependency package requiring immediate pin",
-        "CVSS 9.8 deserialization vulnerability affecting {svc} Tomcat servlet container",
-        "Public exploit available for SSH auth bypass in {svc} crypto library",
+        "CVE-2025-{num} critical remote code execution in {svc} dependency package requiring immediate pin",
+        "CVE-2024-{num} Tomcat partial PUT deserialization RCE vulnerability CVSS 9.8",
+        "Public exploit available for SSH auth bypass in {svc} crypto library CVSS 9.1",
         "Container runtime breakout vulnerability runc leaked file descriptor in {svc}",
-        "Path traversal flaw discovered in {svc} Spring WebMvc resource handler",
-        "Critical supply-chain backdoor alert flagged during SBOM scan of {svc}",
+        "Path traversal flaw discovered in {svc} Spring WebMvc resource handler CVSS 7.5",
+        "Critical supply-chain backdoor CVE-2024-{num} alert flagged during SBOM dependency scan",
     ],
     3: [
         "Parallel sequential scan on {num}k audit rows spiking p95 latency in {svc}",
@@ -145,7 +145,7 @@ def _run_hf_peft_lora(X_train: list[str], y_train: list[int], X_val: list[str], 
 
     optimizer = torch.optim.AdamW(peft_model.parameters(), lr=3e-3, weight_decay=0.01)
     peft_model.train()
-    for _ in range(10):
+    for _ in range(12):
         for input_ids, attn_mask, labels in loader:
             optimizer.zero_grad()
             out = peft_model(input_ids=input_ids, attention_mask=attn_mask, labels=labels)

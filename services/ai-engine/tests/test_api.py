@@ -71,6 +71,14 @@ def test_rbac_sql_advisor_automation_chaos_and_rate_limit() -> None:
     assert lora_cls.status_code == 200
     assert lora_cls.json()["predicted_class"] == "IAM_PRIVILEGE_ESCALATION"
 
+    lora_cve = client.post(
+        "/api/v1/ml/classify-text",
+        headers={"Authorization": f"Bearer {analyst_tok}"},
+        json={"text": "CVE-2025-24813 Tomcat partial PUT deserialization RCE CVSS 9.8"},
+    )
+    assert lora_cve.status_code == 200
+    assert lora_cve.json()["predicted_class"] == "VULNERABILITY_RCE"
+
     drift_sim = client.post("/api/v1/ml/drift/simulate", headers={"Authorization": f"Bearer {analyst_tok}"})
     assert drift_sim.status_code == 200
     assert drift_sim.json()["overall_status"] == "RETRAIN_REQUIRED"
