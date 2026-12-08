@@ -3,7 +3,7 @@
 ## 1. Live Health & Observability Endpoints
 * **Liveness:** `GET http://127.0.0.1:8000/health/live`
 * **Readiness (Postgres + ML + RAG):** `GET http://127.0.0.1:8000/health/ready`
-* **Java Middle-Tier Health:** `GET http://127.0.0.1:8080/api/gateway/health`
+* **Java Middle-Tier Health:** `GET http://127.0.0.1:8090/api/gateway/health`
 * **Prometheus Metrics:** `GET http://127.0.0.1:8000/metrics`
 
 ---

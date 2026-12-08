@@ -12,7 +12,7 @@ CustodyShield AI is an end-to-end enterprise platform modeled on **institutional
 
 ```text
 React TypeScript GUI (:5173)
-   └──► Java Spring Boot 3.4 Middle-Tier Gateway (:8080)
+   └──► Java Spring Boot 3.4 Middle-Tier Gateway (:8090)
              ├──► PostgreSQL 16 (:5432) [JPA: Incidents, CVEs, RPA Tickets, SQL Traces, Audit]
              └──► Python FastAPI AI Engine (:8000) [Rate Limited + JWT RBAC + Prometheus]
                        ├─ PyTorch Autoencoder + IsolationForest + HGB + MLOps Retrain Gate

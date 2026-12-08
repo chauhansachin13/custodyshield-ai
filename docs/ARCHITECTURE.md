@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     User["SOC Analyst / Admin / Auditor"] --> UI["React TypeScript GUI (:5173)"]
-    UI --> GW["Java Spring Boot Middle-Tier (:8080)"]
+    UI --> GW["Java Spring Boot Middle-Tier (:8090)"]
     UI --> AI["Python FastAPI AI Engine (:8000)"]
     GW --> PG[("PostgreSQL 16 DB")]
     GW --> AI

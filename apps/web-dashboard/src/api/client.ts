@@ -1,4 +1,4 @@
-const JAVA_GW = import.meta.env.VITE_JAVA_GATEWAY_URL || 'http://127.0.0.1:8080';
+const JAVA_GW = import.meta.env.VITE_JAVA_GATEWAY_URL || 'http://127.0.0.1:8090';
 const AI_API = import.meta.env.VITE_AI_ENGINE_URL || 'http://127.0.0.1:8000';
 
 async function request<T>(primaryUrl: string, fallbackUrl: string | null, opts: RequestInit = {}, token?: string): Promise<T> {

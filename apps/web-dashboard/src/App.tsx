@@ -262,7 +262,7 @@ export default function App() {
         <div className="sidebar-footer">
           <strong>Enterprise Stack</strong>
           <div style={{ marginTop: 6 }}>React GUI (:5173)</div>
-          <div>↳ Java Spring Boot (:8080)</div>
+          <div>↳ Java Spring Boot (:8090)</div>
           <div>↳ FastAPI AI (:8000)</div>
           <div>↳ PostgreSQL 16 (250k rows)</div>
           <div style={{ marginTop: 8, color: '#38bdf8' }}>AWS &amp; Azure Terraform Verified</div>

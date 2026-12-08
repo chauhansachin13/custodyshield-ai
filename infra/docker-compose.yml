@@ -38,7 +38,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: custody_local_dev_pw
       AI_ENGINE_URL: http://ai-engine:8000
     ports:
-      - "8080:8080"
+      - "8090:8090"
     depends_on:
       postgres:
         condition: service_healthy
