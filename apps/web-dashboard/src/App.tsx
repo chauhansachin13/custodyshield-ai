@@ -17,7 +17,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
-import { api } from './api/client';
+import { api, getBackendUrls, resetBackendUrls, setBackendUrls } from './api/client';
 import {
   CircularGauge,
   DailyTelemetryChart,
@@ -75,6 +75,8 @@ export default function App() {
   const [principal, setPrincipal] = useState<{ username: string; role: string } | null>(null);
   const [error, setError] = useState<string>('');
   const [statusMsg, setStatusMsg] = useState<string>('');
+  const [gwInput, setGwInput] = useState<string>(() => getBackendUrls().javaGateway);
+  const [aiInput, setAiInput] = useState<string>(() => getBackendUrls().aiEngine);
 
   const [ready, setReady] = useState<any>(null);
   const [gwHealth, setGwHealth] = useState<any>(null);
@@ -272,9 +274,9 @@ export default function App() {
       <main className="main-area">
         <header className="topbar">
           <div className="arch-ribbon">
-            <span className="arch-pill"><span className="pulse-dot" /> Java Gateway: {gwHealth?.gateway || 'UP'}</span>
-            <span className="arch-pill"><span className="pulse-dot" /> Postgres 16: {ready?.postgres?.healthy ? 'CONNECTED' : 'CHECK'}</span>
-            <span className="arch-pill"><span className={`pulse-dot ${ready?.ml_models_loaded ? '' : 'warn'}`} /> ML Models: {ready?.ml_models_loaded ? 'ACTIVE' : 'CIRCUIT BREAKER'}</span>
+            <span className="arch-pill"><span className={`pulse-dot ${gwHealth?.gateway === 'UP' ? '' : 'warn'}`} /> Java Gateway: {gwHealth?.gateway || (error ? 'OFFLINE' : 'CONNECTING')}</span>
+            <span className="arch-pill"><span className={`pulse-dot ${ready?.postgres?.healthy ? '' : 'warn'}`} /> Postgres 16: {ready?.postgres?.healthy ? 'CONNECTED' : (error ? 'OFFLINE' : 'CHECK')}</span>
+            <span className="arch-pill"><span className={`pulse-dot ${ready?.ml_models_loaded ? '' : 'warn'}`} /> ML Models: {ready?.ml_models_loaded ? 'ACTIVE' : (error ? 'OFFLINE' : 'CIRCUIT BREAKER')}</span>
             <span className="arch-pill"><span className="pulse-dot" /> RAG KB: {ready?.rag_documents_indexed ?? 14} Controls</span>
           </div>
 
@@ -293,7 +295,51 @@ export default function App() {
           </div>
         </header>
 
-        {error && <div className="card" style={{ borderColor: '#ef4444', marginBottom: 14 }}><strong>Alert:</strong> {error}</div>}
+        {error && (
+          <div className="card" style={{ borderColor: '#ef4444', marginBottom: 14 }}>
+            <div><strong>Alert:</strong> {error}</div>
+            <div style={{ marginTop: 8, fontSize: 12, color: '#94a3b8' }}>
+              Connect to local stack (<code>./scripts/run_local.sh</code>) or enter deployed Render / Azure backend URLs:
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+              <input
+                value={gwInput}
+                onChange={(e) => setGwInput(e.target.value)}
+                placeholder="Java Gateway URL (e.g. https://custodyshield-java-gateway.onrender.com)"
+                style={{ flex: '1 1 260px' }}
+              />
+              <input
+                value={aiInput}
+                onChange={(e) => setAiInput(e.target.value)}
+                placeholder="FastAPI AI Engine URL (e.g. https://custodyshield-ai-engine.onrender.com)"
+                style={{ flex: '1 1 260px' }}
+              />
+              <button
+                className="btn"
+                onClick={() => {
+                  setBackendUrls(gwInput, aiInput);
+                  loginAs(roleUser);
+                  loadAll();
+                }}
+              >
+                Connect &amp; Sync
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() => {
+                  resetBackendUrls();
+                  const d = getBackendUrls();
+                  setGwInput(d.javaGateway);
+                  setAiInput(d.aiEngine);
+                  loginAs(roleUser);
+                  loadAll();
+                }}
+              >
+                Reset Localhost
+              </button>
+            </div>
+          </div>
+        )}
         {statusMsg && <div className="card" style={{ borderColor: '#10b981', marginBottom: 14 }}><strong>Update:</strong> {statusMsg}</div>}
 
         {tab === 'overview' && (

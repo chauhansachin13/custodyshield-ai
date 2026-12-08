@@ -14,7 +14,15 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/api/**")
-                .allowedOriginPatterns("http://localhost:*", "http://127.0.0.1:*", "https://*.netlify.app", "https://*.onrender.com")
+                .allowedOriginPatterns(
+                        "http://localhost:*",
+                        "http://127.0.0.1:*",
+                        "https://*.netlify.app",
+                        "https://*.onrender.com",
+                        "https://*.github.io",
+                        "https://*.azurestaticapps.net",
+                        "https://*.azurecontainerapps.io"
+                )
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*");
     }
